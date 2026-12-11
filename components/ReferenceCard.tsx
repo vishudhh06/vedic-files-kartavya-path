@@ -53,7 +53,7 @@ export default function ReferenceCard({
 
       <div className="reference-footer">
         <span className="reference-id">
-          {record.id} · {record.sourceSheet}, row {record.sourceRow}
+          {record.id} · {record.sourceSheet === "Admin entry" ? "Added via library editor" : `${record.sourceSheet}, row ${record.sourceRow}`}
         </span>
         <div className="reference-actions">
           <button className="text-button" type="button" onClick={() => onOpen(record)}>

@@ -22,6 +22,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import {
   useCallback,
@@ -32,6 +33,7 @@ import {
   type FormEvent,
 } from "react";
 import type { CleanedRecord, PdfDocument } from "@/data/library";
+import { isCleanedRecord } from "@/lib/admin-reference";
 import { safeHttpUrl } from "@/lib/urls";
 import PdfReader from "./PdfReader";
 import ReferenceCard from "./ReferenceCard";
@@ -55,6 +57,7 @@ interface KnowledgePortalProps {
   records: CleanedRecord[];
   summary: PortalSummary;
   pdfDocuments: PdfDocument[];
+  cmsEnabled: boolean;
 }
 
 const ALL_DOMAINS = "All domains";
@@ -207,6 +210,22 @@ function RecordDetails({
     ["English translation", record.englishTranslation],
     ["Explanation / context", record.explanationContext],
   ];
+  const recordPdf =
+    record.pdfUrl && !associatedPdfs.some((pdf) => pdf.url === record.pdfUrl)
+      ? {
+          url: record.pdfUrl,
+          mimeVerified: record.pdfVerified,
+          title: record.bookScriptureName || record.originalTitle || `PDF for ${record.id}`,
+          subject: record.subject,
+          domain: record.domain,
+          category: record.category,
+          sourceReferenceText: record.sourceReferenceText,
+          authorTranslator: record.authorTranslator,
+          description: record.explanationContext,
+          recordIds: [record.id],
+        }
+      : null;
+  const linkedPdfs = recordPdf ? [...associatedPdfs, recordPdf] : associatedPdfs;
 
   return (
     <div
@@ -251,10 +270,17 @@ function RecordDetails({
               <dt>Content verification</dt>
               <dd>{displayStatus(record.contentVerificationStatus)}</dd>
             </div>
-            <div className="detail-field">
-              <dt>Source workbook location</dt>
-              <dd>{record.sourceSheet}, row {record.sourceRow}</dd>
-            </div>
+            {record.sourceSheet === "Admin entry" ? (
+              <div className="detail-field">
+                <dt>Record origin</dt>
+                <dd>Added through the library editor</dd>
+              </div>
+            ) : (
+              <div className="detail-field">
+                <dt>Source workbook location</dt>
+                <dd>{record.sourceSheet}, row {record.sourceRow}</dd>
+              </div>
+            )}
           </dl>
 
           <section className="detail-link-section">
@@ -300,14 +326,17 @@ function RecordDetails({
             )}
           </section>
 
-          {associatedPdfs.length > 0 && (
+          {linkedPdfs.length > 0 && (
             <section className="detail-link-section">
-              <h3>Verified PDF files linked to this record</h3>
+              <h3>PDF files linked to this record</h3>
               <div className="associated-pdfs">
-                {associatedPdfs.map((pdf) => (
-                  <button key={pdf.url} className="button button-secondary" type="button" onClick={() => onReadPdf(pdf)}>
-                    <FileText size={15} /> Read {pdf.title}
-                  </button>
+                {linkedPdfs.map((pdf) => (
+                  <div key={pdf.url}>
+                    <button className="button button-secondary" type="button" onClick={() => onReadPdf(pdf)}>
+                      <FileText size={15} /> Read {pdf.title}
+                    </button>
+                    {pdf.mimeVerified === false && <small className="pdf-unverified-note">Not MIME-verified</small>}
+                  </div>
                 ))}
               </div>
             </section>
@@ -319,9 +348,10 @@ function RecordDetails({
 }
 
 export default function KnowledgePortal({
-  records,
-  summary,
+  records: workbookRecords,
+  summary: datasetSummary,
   pdfDocuments,
+  cmsEnabled,
 }: KnowledgePortalProps) {
   const [activeView, setActiveView] = useState<View>("home");
   const [query, setQuery] = useState("");
@@ -342,6 +372,98 @@ export default function KnowledgePortal({
   const [detailRecord, setDetailRecord] = useState<CleanedRecord | null>(null);
   const [pdfInReader, setPdfInReader] = useState<PdfDocument | null>(null);
   const [copyNotice, setCopyNotice] = useState("");
+  const [editorRecords, setEditorRecords] = useState<CleanedRecord[]>([]);
+  const [cmsLoadError, setCmsLoadError] = useState("");
+
+  const records = useMemo(
+    () => [...workbookRecords, ...editorRecords],
+    [editorRecords, workbookRecords],
+  );
+  const domainCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const record of records) counts[record.domain] = (counts[record.domain] ?? 0) + 1;
+    return counts;
+  }, [records]);
+  const summary = useMemo(
+    () => ({ ...datasetSummary, recordCount: records.length, domainCounts }),
+    [datasetSummary, domainCounts, records.length],
+  );
+  const libraryPdfDocuments = useMemo(() => {
+    const documents = new Map<string, PdfDocument>();
+    const editorPdfs = editorRecords.flatMap((record) =>
+      record.pdfUrl
+        ? [{
+            url: record.pdfUrl,
+            mimeVerified: record.pdfVerified,
+            title: record.bookScriptureName || record.originalTitle || `PDF for ${record.id}`,
+            subject: record.subject,
+            domain: record.domain,
+            category: record.category,
+            sourceReferenceText: record.sourceReferenceText,
+            authorTranslator: record.authorTranslator,
+            description: record.explanationContext,
+            recordIds: [record.id],
+          }]
+        : [],
+    );
+
+    for (const pdf of [...pdfDocuments, ...editorPdfs]) {
+      const current = documents.get(pdf.url);
+      if (current) {
+        current.recordIds = [...new Set([...current.recordIds, ...pdf.recordIds])];
+        if (pdf.mimeVerified === true) current.mimeVerified = true;
+      } else {
+        documents.set(pdf.url, { ...pdf, recordIds: [...pdf.recordIds] });
+      }
+    }
+
+    return [...documents.values()];
+  }, [editorRecords, pdfDocuments]);
+
+  useEffect(() => {
+    if (!cmsEnabled) return;
+    let active = true;
+
+    const loadEditorRecords = async () => {
+      try {
+        const response = await fetch("/api/references", { cache: "no-store" });
+        const body: unknown = await response.json();
+        if (!response.ok) {
+          const errorMessage =
+            typeof body === "object" &&
+            body !== null &&
+            "error" in body &&
+            typeof body.error === "string"
+              ? body.error
+              : "Additional references could not be loaded.";
+          throw new Error(errorMessage);
+        }
+        if (
+          typeof body !== "object" ||
+          body === null ||
+          !("records" in body) ||
+          !Array.isArray(body.records) ||
+          !body.records.every(isCleanedRecord)
+        ) {
+          throw new Error("The editor records response was invalid.");
+        }
+        if (active) setEditorRecords(body.records);
+      } catch (reason) {
+        if (active) {
+          setCmsLoadError(
+            reason instanceof Error
+              ? reason.message
+              : "Additional references could not be loaded. The source-workbook archive remains available.",
+          );
+        }
+      }
+    };
+
+    void loadEditorRecords();
+    return () => {
+      active = false;
+    };
+  }, [cmsEnabled]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
@@ -679,7 +801,7 @@ export default function KnowledgePortal({
               title={sidebarCollapsed ? "Grantha & PDF library" : undefined}
             >
               <FileText size={17} />{!sidebarCollapsed && <span>Grantha & PDF library</span>}
-              {!sidebarCollapsed && <span className="sidebar-count">{pdfDocuments.length}</span>}
+              {!sidebarCollapsed && <span className="sidebar-count">{libraryPdfDocuments.length}</span>}
             </button>
             <button
               className="sidebar-link"
@@ -798,6 +920,11 @@ export default function KnowledgePortal({
           </header>
 
           <main className="page-content">
+            {cmsLoadError && (
+              <p className="portal-data-warning" role="alert">
+                {cmsLoadError} The source-workbook archive remains available.
+              </p>
+            )}
             {activeView === "home" && (
               <>
                 <section className="hero-panel">
@@ -827,11 +954,11 @@ export default function KnowledgePortal({
                       <span className="index-live"><i /> DATASET LOADED</span>
                     </div>
                     <div className="index-number">{summary.recordCount.toLocaleString()}</div>
-                    <div className="index-caption">numbered source-workbook records</div>
+                    <div className="index-caption">records in the public archive</div>
                     <div className="index-divider" />
                     <div className="index-grid">
                       <div><strong>{domainNames.length}</strong><span>knowledge domains</span></div>
-                      <div><strong>{summary.uniqueSourceUrlCount.toLocaleString()}</strong><span>unique URLs checked</span></div>
+                      <div><strong>{summary.uniqueSourceUrlCount.toLocaleString()}</strong><span>workbook URLs checked</span></div>
                       <div><strong>{pdfDocuments.length}</strong><span>PDF files MIME-verified</span></div>
                       <div><strong>{summary.pdfAudit.candidateUniqueUrls}</strong><span>PDF-looking URLs audited</span></div>
                     </div>
@@ -845,7 +972,7 @@ export default function KnowledgePortal({
                       <p className="eyebrow">Choose a lens</p>
                       <h2>Four ways into the archive</h2>
                     </div>
-                    <span className="section-note">Views use fields actually present in the workbook.</span>
+                    <span className="section-note">Views use fields actually present in the source records.</span>
                   </div>
                   <div className="mode-grid">
                     {MODE_DETAILS.map((item, index) => {
@@ -1165,27 +1292,29 @@ export default function KnowledgePortal({
                 <div className="view-heading">
                   <div>
                     <p className="eyebrow">Grantha &amp; PDF library</p>
-                    <h1>Verified source documents</h1>
-                    <p>Only URLs that returned the PDF MIME type during the workbook audit appear here. This checks file type, not copyright status or bibliographic accuracy.</p>
+                    <h1>PDF and document library</h1>
+                    <p>Workbook-audited PDFs and editor-supplied PDF links are listed here. User-supplied links are clearly marked until independently checked.</p>
                   </div>
                   <div className="view-heading-count">
-                    <strong>{pdfDocuments.length}</strong><span>verified PDF files</span>
+                    <strong>{libraryPdfDocuments.length}</strong><span>linked PDF files</span>
                   </div>
                 </div>
 
                 <div className="notice-panel">
-                  {summary.pdfAudit.candidateUniqueUrls} unique URLs looked like PDFs; {pdfDocuments.length} were confirmed by an <code>application/pdf</code> response. No cover art, language, or author metadata is invented where the workbook is silent.
+                  {summary.pdfAudit.candidateUniqueUrls} workbook URLs looked like PDFs; {pdfDocuments.length} were confirmed by an <code>application/pdf</code> response. The remaining {libraryPdfDocuments.length - pdfDocuments.length} editor-linked PDFs are not MIME-verified. No source details are invented where the data is silent.
                 </div>
 
-                {pdfDocuments.length > 0 ? (
+                {libraryPdfDocuments.length > 0 ? (
                   <div className="pdf-library-grid">
-                    {pdfDocuments.map((pdf) => {
+                    {libraryPdfDocuments.map((pdf) => {
                       const sourceUrl = safeHttpUrl(pdf.url);
                       return (
                         <article className="pdf-card" key={pdf.url}>
                           <div className="pdf-card-cover"><FileText size={34} /><span>PDF</span></div>
                           <div className="pdf-card-content">
-                            <div className="pdf-domain-label">{pdf.domain}</div>
+                            <div className="pdf-domain-label">
+                              {pdf.domain} · {pdf.mimeVerified === false ? "Editor link · not verified" : "MIME-verified"}
+                            </div>
                             <h2>{pdf.title}</h2>
                             {pdf.subject && <p className="pdf-subject"><strong>Workbook subject:</strong> {pdf.subject}</p>}
                             {pdf.sourceReferenceText && <p>{pdf.sourceReferenceText}</p>}
@@ -1233,7 +1362,7 @@ export default function KnowledgePortal({
                     })}
                   </div>
                 ) : (
-                  <div className="empty-state"><FileText size={26} /><h2>No MIME-verified PDF files</h2></div>
+                  <div className="empty-state"><FileText size={26} /><h2>No linked PDF files yet</h2></div>
                 )}
               </section>
             )}
@@ -1252,11 +1381,11 @@ export default function KnowledgePortal({
                   <article className="about-card about-wide">
                     <span className="about-icon"><Database size={19} /></span>
                     <h2>Data preserved, fields made explicit</h2>
-                    <p>The site uses the cleaned structured dataset generated from the workbook. The original workbook is unchanged; source cells and source-row references are preserved in the project deliverables. Missing bibliographic details remain blank rather than being guessed.</p>
+                    <p>The site combines the cleaned structured dataset with published entries from the private library editor. The original workbook is unchanged; source cells and source-row references are preserved in the project deliverables. Missing bibliographic details remain blank rather than being guessed.</p>
                     <div className="about-stats">
-                      <span><strong>{summary.recordCount.toLocaleString()}</strong> numbered records</span>
+                      <span><strong>{summary.recordCount.toLocaleString()}</strong> records in archive</span>
                       <span><strong>{domainNames.length}</strong> domains</span>
-                      <span><strong>{summary.uniqueSourceUrlCount.toLocaleString()}</strong> unique URLs checked</span>
+                      <span><strong>{summary.uniqueSourceUrlCount.toLocaleString()}</strong> workbook URLs checked</span>
                     </div>
                   </article>
                   <article className="about-card">
@@ -1267,7 +1396,7 @@ export default function KnowledgePortal({
                   <article className="about-card">
                     <span className="about-icon"><FileText size={19} /></span>
                     <h2>PDFs are MIME-checked</h2>
-                    <p>The PDF library contains only direct URLs that returned <code>application/pdf</code> during the audit. Browser controls provide page navigation, zoom, search and download where the browser and host support them.</p>
+                    <p>The PDF shelf contains direct URLs that returned <code>application/pdf</code> during the workbook audit. Editor-added PDF links remain labelled unverified until separately checked. Browser controls depend on the browser and host.</p>
                   </article>
                   <article className="about-card about-wide">
                     <span className="about-icon"><BookOpen size={19} /></span>
@@ -1296,6 +1425,7 @@ export default function KnowledgePortal({
             >
               About the data <ArrowRight size={14} />
             </button>
+            <Link className="text-button" href="/admin">Editor sign in</Link>
           </footer>
         </div>
       </div>
@@ -1303,7 +1433,7 @@ export default function KnowledgePortal({
       {detailRecord && (
         <RecordDetails
           record={detailRecord}
-          associatedPdfs={pdfDocuments.filter((pdf) => pdf.recordIds.includes(detailRecord.id))}
+          associatedPdfs={libraryPdfDocuments.filter((pdf) => pdf.recordIds.includes(detailRecord.id))}
           onClose={closeRecordDetails}
           onReadPdf={(pdf) => {
             setDetailRecord(null);

@@ -20,6 +20,27 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## No-code reference editor
+
+The public library includes the cleaned workbook records. New references can be added from the private `/admin` page after the CMS is configured; published entries are stored in Supabase and do not require a Git commit or Vercel redeployment.
+
+### One-time setup
+
+1. Create a Supabase project and open its SQL Editor.
+2. Run the SQL in [`supabase/schema.sql`](./supabase/schema.sql). Row-level security is enabled; the website accesses this table only through its server-side service key.
+3. Add these environment variables to Vercel Project Settings. Add them to `.env.local` for local development (use `.env.example` as a name-only template):
+   - `SUPABASE_URL`: the project URL from Supabase API settings.
+   - `SUPABASE_SERVICE_ROLE_KEY`: the secret service-role key. Never expose it with a `NEXT_PUBLIC_` prefix or commit its value.
+   - `ADMIN_PASSWORD`: a strong, unique password for `/admin`.
+   - `ADMIN_SESSION_SECRET`: a random secret of at least 32 characters. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+4. Redeploy after setting the production environment variables, then visit `/admin`.
+
+### Adding a reference
+
+Sign in at `/admin`, fill in the topic and any source details you have, and save it as a draft. Edit or delete drafts before publishing. Publishing requires a source URL or PDF URL; the website labels new links and content as not independently verified. Blank facts stay blank. PDF files themselves should remain in external storage; enter their URL in the form.
+
+The editor can add, edit, publish, and delete draft entries. It does not modify or overwrite the original workbook records. Published references are loaded by the public library from the database.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

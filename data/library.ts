@@ -55,6 +55,7 @@ interface CleanedDataset {
 
 export interface PdfDocument {
   url: string;
+  mimeVerified?: boolean;
   title: string;
   subject: string | null;
   domain: string;
@@ -83,6 +84,7 @@ for (const record of RECORDS) {
 
   pdfDocuments.set(record.pdfUrl, {
     url: record.pdfUrl,
+    mimeVerified: true,
     title:
       record.bookScriptureName?.trim() ||
       record.originalTitle?.trim() ||

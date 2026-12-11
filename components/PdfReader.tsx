@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PdfDocument } from "@/data/library";
+import { safeHttpUrl } from "@/lib/urls";
 
 export default function PdfReader({
   pdf,
@@ -16,6 +17,7 @@ export default function PdfReader({
   const isClosingRef = useRef(false);
   const [isClosing, setIsClosing] = useState(false);
   const [fullscreenError, setFullscreenError] = useState("");
+  const safePdfUrl = safeHttpUrl(pdf.url);
   const beginClose = useCallback(() => {
     if (isClosingRef.current) return;
     isClosingRef.current = true;
@@ -72,7 +74,9 @@ export default function PdfReader({
       >
         <header className="pdf-reader-header">
           <div>
-            <p className="eyebrow">MIME-verified PDF · {pdf.domain}</p>
+            <p className="eyebrow">
+              {pdf.mimeVerified === false ? "User-supplied PDF · not verified" : "MIME-verified PDF"} · {pdf.domain}
+            </p>
             <h2 id="pdf-reader-title">{pdf.title}</h2>
           </div>
           <button ref={closeRef} className="icon-button" type="button" onClick={beginClose} aria-label="Close PDF reader">
@@ -89,31 +93,42 @@ export default function PdfReader({
             <button className="button button-secondary" type="button" onClick={toggleFullscreen}>
               Fullscreen
             </button>
-            <a className="button button-secondary" href={pdf.url} target="_blank" rel="noopener noreferrer">
-              Open PDF
-            </a>
-            <a
-              className="button button-primary"
-              href={pdf.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              download
-            >
-              Download PDF
-            </a>
+            {safePdfUrl ? (
+              <>
+                <a className="button button-secondary" href={safePdfUrl} target="_blank" rel="noopener noreferrer">
+                  Open PDF
+                </a>
+                <a
+                  className="button button-primary"
+                  href={safePdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download
+                >
+                  Download PDF
+                </a>
+              </>
+            ) : (
+              <span className="disabled-action">PDF URL is invalid</span>
+            )}
           </div>
         </div>
 
         {fullscreenError && <p className="inline-error" role="status">{fullscreenError}</p>}
-        <div className="pdf-frame-wrap">
-          <iframe
-            className="pdf-frame"
-            src={pdf.url}
-            title={`PDF reader: ${pdf.title}`}
-            allowFullScreen
-          />
-        </div>
+        {safePdfUrl ? (
+          <div className="pdf-frame-wrap">
+            <iframe
+              className="pdf-frame"
+              src={safePdfUrl}
+              title={`PDF reader: ${pdf.title}`}
+              allowFullScreen
+            />
+          </div>
+        ) : (
+          <p className="inline-error" role="alert">This PDF URL is invalid and cannot be opened.</p>
+        )}
         <p className="pdf-reader-note">
+          {pdf.mimeVerified === false && "This user-supplied PDF link has not been MIME-verified. "}
           Page navigation, zoom, and text search depend on your browser&apos;s built-in PDF viewer. If the preview is blocked,
           use Open PDF to view it directly from its original host.
         </p>
