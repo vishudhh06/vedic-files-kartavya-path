@@ -1,15 +1,20 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import type { CleanedRecord } from "@/data/library";
+import { safeHttpUrl } from "@/lib/urls";
 
-/* Crisp Tactile Click Sound using Web Audio API (Zero external audio files needed) */
+let clickAudioContext: AudioContext | null = null;
+
 export function playTactileClick(enabled: boolean) {
   if (!enabled || typeof window === "undefined") return;
+  const AudioContextConstructor = window.AudioContext;
+  if (!AudioContextConstructor) return;
+
   try {
-    const AudioCtx =
-      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    if (!clickAudioContext) clickAudioContext = new AudioContextConstructor();
+    const ctx = clickAudioContext;
+    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
@@ -22,6 +27,10 @@ export function playTactileClick(enabled: boolean) {
 
     osc.connect(gain);
     gain.connect(ctx.destination);
+    osc.addEventListener("ended", () => {
+      osc.disconnect();
+      gain.disconnect();
+    }, { once: true });
     osc.start();
     osc.stop(ctx.currentTime + 0.05);
   } catch {
@@ -29,13 +38,19 @@ export function playTactileClick(enabled: boolean) {
   }
 }
 
-/* Capsule Hub Style Cursor Light Glow */
 export function AmbientCursorSpotlight() {
   const lightRef = useRef<HTMLDivElement>(null);
   const dotRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (
+      !window.matchMedia("(pointer: fine)").matches ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
     let mx = -200;
     let my = -200;
     let rx = -200;
@@ -87,104 +102,39 @@ export function AmbientCursorSpotlight() {
   );
 }
 
-/* Vintage Paper / Bhojpatra Sheet for Any Book Quote, Shloka, Mantra or Reference Text */
-interface ManuscriptPaperProps {
-  shlokas: string[];
-  notes: string[];
-  citation: string;
-  links: string[];
-  compact?: boolean;
-  onExpandNote?: () => void;
-  isExpanded?: boolean;
-  onActionSound?: () => void;
-}
+export function PaperQuoteCard({ record }: { record: CleanedRecord }) {
+  if (!record.originalSourceText) return null;
 
-export function ManuscriptPaperSheet({
-  shlokas,
-  notes,
-  citation,
-  links,
-  compact = false,
-  onExpandNote,
-  isExpanded = false,
-  onActionSound,
-}: ManuscriptPaperProps) {
-  const fullNotes = notes.join("\n\n");
-  const shouldTruncate = compact && fullNotes.length > 280 && !isExpanded;
-  const displayedNotes = shouldTruncate ? fullNotes.slice(0, 280) + "..." : fullNotes;
-
-  if (!shlokas.length && !notes.length && !citation && !links.length) return null;
+  const sourceLinks = record.sourceUrls.filter(
+    (source) => source.verificationStatus === "Working" || source.verificationStatus === "Redirected"
+  );
 
   return (
-    <div className="parchment-paper" style={{ marginTop: "12px", marginBottom: "14px" }}>
-      <div className="parchment-frame">
-        {/* Original Sanskrit Shloka / Mantra / Primary Book Text */}
-        {shlokas.length > 0 && (
-          <div>
-            <span className="parchment-tag">॥ मूल ग्रंथ पाठ / मंत्र / श्लोक ॥</span>
-            <div className="parchment-verse">{shlokas.join("\n\n")}</div>
-          </div>
-        )}
-
-        {/* Arth / Meaning / Reference Explanation */}
-        {notes.length > 0 && (
-          <div className={shlokas.length > 0 ? "parchment-meaning" : ""}>
-            <span className="parchment-tag">भावार्थ एवं संदर्भ (Meaning &amp; Context)</span>
-            <div style={{ fontSize: "14.5px", lineHeight: 1.72, whiteSpace: "pre-line" }}>
-              {displayedNotes}
-            </div>
-            {compact && fullNotes.length > 280 && onExpandNote && (
-              <button
-                onClick={() => {
-                  onActionSound?.();
-                  onExpandNote();
-                }}
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "var(--accent)",
-                  fontWeight: 700,
-                  fontSize: "12px",
-                  cursor: "pointer",
-                  padding: "6px 0 0",
-                }}
-              >
-                {isExpanded ? "Show Less ▲" : "Read Complete Meaning ▼"}
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Book Reference & Original Source Link Footer inside the Paper */}
-        <div className="parchment-footer">
-          <div>
-            <strong>ग्रंथ संदर्भ (Book Reference):</strong>{" "}
-            <span>{citation || "Primary Archive Record"}</span>
-          </div>
-
-          {links.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-              {links.map((url, idx) => (
-                <a
-                  key={idx}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => onActionSound?.()}
-                  style={{
-                    color: "var(--accent)",
-                    fontWeight: 700,
-                    textDecoration: "underline",
-                    fontSize: "12px",
-                  }}
-                >
-                  Original Source {links.length > 1 ? idx + 1 : ""} ↗
-                </a>
-              ))}
-            </div>
-          )}
+    <figure className="paper-quote">
+      <figcaption className="paper-label">Original source text</figcaption>
+      <blockquote>{record.originalSourceText}</blockquote>
+      {(record.hindiMeaning || record.englishTranslation || record.explanationContext) && (
+        <div className="paper-context">
+          {record.hindiMeaning && <p><strong>हिंदी अर्थ:</strong> {record.hindiMeaning}</p>}
+          {record.englishTranslation && <p><strong>English translation:</strong> {record.englishTranslation}</p>}
+          {record.explanationContext && <p><strong>Context:</strong> {record.explanationContext}</p>}
         </div>
-      </div>
-    </div>
+      )}
+      <figcaption className="paper-source">
+        <span>
+          {[record.bookScriptureName, record.chapterSection, record.verseNumber, record.pageNumber]
+            .filter(Boolean)
+            .join(" · ") || "Bibliographic details not provided"}
+        </span>
+        {sourceLinks.map((source) => {
+          const href = safeHttpUrl(source.checkedUrl || source.originalUrl);
+          return href ? (
+            <a key={source.originalUrl} href={href} target="_blank" rel="noopener noreferrer">
+              Open source ↗
+            </a>
+          ) : null;
+        })}
+      </figcaption>
+    </figure>
   );
 }

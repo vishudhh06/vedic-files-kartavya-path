@@ -10,9 +10,9 @@ const merriweather = Merriweather({
 });
 
 export const metadata: Metadata = {
-  title: "Kartavya Knowledge Archive | The Vedic Files",
+  title: "The Vedic Files | Digital Knowledge & Reference Library",
   description:
-    "Structured comparative archive of Vedic literature, philosophical traditions, world scriptures, history, and archaeology.",
+    "A source-preserving research library across six knowledge domains, with transparent source-link and verification status.",
 };
 
 export default function RootLayout({
