@@ -262,7 +262,7 @@ export default function KartavyaLibraryApp() {
       rec.citation ? `Citation: ${rec.citation}` : "",
       rec.shlokas.length ? `Verse: ${rec.shlokas.join(" | ")}` : "",
       rec.links.length ? `Source: ${rec.links[0]}` : "",
-      "— Kartavya Knowledge Library (The Vedic Files)",
+      "— The Vedic Files (Researched by Kartavya)",
     ].filter(Boolean);
     navigator.clipboard.writeText(lines.join("\n"));
     setCopiedId(rec.id);
@@ -299,34 +299,58 @@ export default function KartavyaLibraryApp() {
             tabIndex={0}
             onClick={resetAll}
             onKeyDown={(e) => e.key === "Enter" && resetAll()}
-            style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "12px" }}
+            style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "14px" }}
           >
+            {/* Prominent Emblem / Logo */}
             <div
               style={{
-                width: "38px",
-                height: "38px",
-                borderRadius: "10px",
-                backgroundColor: "var(--accent)",
-                color: darkMode ? "#09090b" : "#fff",
+                width: "46px",
+                height: "46px",
+                borderRadius: "12px",
+                background: "linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%)",
+                color: darkMode ? "#09090b" : "#ffffff",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 fontWeight: 800,
-                fontSize: "18px",
+                fontSize: "22px",
                 fontFamily: "Georgia, serif",
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.12)",
+                flexShrink: 0,
               }}
             >
-              क
+              ॐ
             </div>
+
+            {/* Brand Title + Separate Research Credit */}
             <div>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ fontFamily: "Georgia, serif", fontSize: "18px", fontWeight: 700 }}>
-                  Kartavya
-                </span>
-                <span className="ch-badge-accent">by The Vedic Files</span>
+              <div
+                style={{
+                  fontFamily: "Georgia, serif",
+                  fontSize: "22px",
+                  fontWeight: 800,
+                  letterSpacing: "0.03em",
+                  lineHeight: 1.15,
+                  textTransform: "uppercase",
+                }}
+              >
+                The Vedic Files
               </div>
-              <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                Structured Scriptures, Philosophy &amp; Historical Archive
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  flexWrap: "wrap",
+                  marginTop: "4px",
+                }}
+              >
+                <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
+                  Digital Knowledge &amp; Reference Library
+                </span>
+                <span className="ch-badge-accent" style={{ fontSize: "11px" }}>
+                  Researched by Kartavya
+                </span>
               </div>
             </div>
           </div>
@@ -531,7 +555,7 @@ export default function KartavyaLibraryApp() {
                 padding: 0,
               }}
             >
-              Library Home
+              The Vedic Files Home
             </button>
             {selectedDomain !== "ALL" && (
               <>
