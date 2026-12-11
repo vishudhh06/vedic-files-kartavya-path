@@ -27,7 +27,7 @@
   --accent-hover: #d97706;
   --accent-soft: rgba(245, 158, 11, 0.14);
   --accent-text: #fcd34d;
-  --cursor-glow: rgba(245, 158, 11, 0.16);
+  --cursor-glow: rgba(245, 158, 11, 0.18);
 }
 
 * {
@@ -39,11 +39,10 @@ body {
   background-color: var(--bg-page);
   color: var(--text-primary);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
   overflow-x: hidden;
 }
 
-/* Subtle Architectural Grid Background (CapsuleHub feel) */
 .ch-grid-bg {
   background-image: radial-gradient(var(--border-color) 1px, transparent 1px);
   background-size: 24px 24px;
@@ -55,15 +54,103 @@ body {
   padding: 0 20px;
 }
 
+/* Sacred Glowing ओ३म् Banner */
+@keyframes aumPulseGlow {
+  0%, 100% {
+    text-shadow: 0 0 8px rgba(245, 158, 11, 0.45), 0 0 18px rgba(180, 83, 9, 0.3);
+    transform: scale(1);
+  }
+  50% {
+    text-shadow: 0 0 16px rgba(245, 158, 11, 0.9), 0 0 32px rgba(217, 119, 6, 0.65);
+    transform: scale(1.03);
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+.aum-top-bar {
+  background: linear-gradient(90deg, var(--bg-surface), var(--accent-soft), var(--bg-surface));
+  border-bottom: 1px solid var(--border-color);
+  padding: 8px 16px;
+  text-align: center;
+  position: relative;
+  z-index: 35;
+}
+
+.aum-glow-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: Georgia, "Noto Serif Devanagari", serif;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  animation: aumPulseGlow 3.2s ease-in-out infinite;
+}
+
+.aum-sub-pill {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: linear-gradient(90deg, transparent, var(--accent-soft), transparent);
+  background-size: 200% auto;
+  animation: shimmerSweep 4s linear infinite;
+}
+
+/* Smooth Entrance & Card Lift Animations */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-modal-in {
+  animation: modalPopIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 .ch-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: 14px;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ch-card:hover {
   border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px -10px rgba(180, 83, 9, 0.22);
 }
 
 .ch-btn-primary {
@@ -79,7 +166,7 @@ body {
   align-items: center;
   gap: 6px;
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .dark .ch-btn-primary {
@@ -89,6 +176,12 @@ body {
 .ch-btn-primary:hover {
   background-color: var(--accent-hover);
   border-color: var(--accent-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.28);
+}
+
+.ch-btn-primary:active {
+  transform: scale(0.97);
 }
 
 .ch-btn-outline {
@@ -104,12 +197,17 @@ body {
   align-items: center;
   gap: 6px;
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .ch-btn-outline:hover {
   border-color: var(--accent);
   color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.ch-btn-outline:active {
+  transform: scale(0.97);
 }
 
 .ch-shloka {
@@ -122,6 +220,7 @@ body {
   line-height: 1.75;
   color: var(--accent-text);
   white-space: pre-line;
+  transition: background-color 0.2s ease;
 }
 
 .ch-badge {
@@ -154,11 +253,12 @@ body {
   font-size: 14px;
   width: 100%;
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ch-input:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 /* Custom Magnetic Trailing Cursor + Ambient Spotlight */

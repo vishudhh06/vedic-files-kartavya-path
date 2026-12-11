@@ -20,7 +20,7 @@ interface ArchiveRecord {
 
 const PAGE_SIZE = 20;
 
-/* Smooth Physics Trailing Cursor + Ambient Spotlight (CapsuleHub Style) */
+/* Smooth Physics Trailing Cursor + Ambient Spotlight */
 function InteractiveCursor() {
   const dotRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
@@ -87,44 +87,10 @@ function InteractiveCursor() {
   );
 }
 
-export default function KartavyaLibraryApp() {
-  const records: ArchiveRecord[] = (
-    rawData as unknown as Array<{
-      id?: number;
-      category?: string;
-      domain?: string;
-      school?: string;
-      topic?: string;
-      subtopic?: string;
-      title?: string;
-      citation?: string;
-      period?: string;
-      language?: string;
-      shlokas?: string[];
-      details?: string[];
-      notes?: string[];
-      links?: string[];
-    }>
-  ).map((record, index) => ({
-    id: record.id ?? index + 1,
-    domain: record.domain || record.category || "Uncategorized",
-    school: record.school || "General",
-    topic: record.topic || "",
-    subtopic: record.subtopic || "",
-    title: record.title || "Untitled",
-    citation: record.citation || "",
-    period: record.period || "",
-    language: record.language || "Sanskrit / Hindi",
-    shlokas: Array.isArray(record.shlokas) ? record.shlokas : [],
-    notes: Array.isArray(record.notes)
-      ? record.notes
-      : Array.isArray(record.details)
-        ? record.details
-        : [],
-    links: Array.isArray(record.links) ? record.links : [],
-  }));
+export default function VedicFilesLibraryApp() {
+  const records = rawData as ArchiveRecord[];
 
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(true);
   const [selectedDomain, setSelectedDomain] = useState("ALL");
   const [selectedTopic, setSelectedTopic] = useState("ALL");
   const [selectedSubtopic, setSelectedSubtopic] = useState("ALL");
@@ -273,7 +239,15 @@ export default function KartavyaLibraryApp() {
     <div style={{ minHeight: "100vh", position: "relative" }}>
       <InteractiveCursor />
 
-      {/* Top Sticky Navbar */}
+      {/* Top Sacred Glowing ओ३म् AUM Bar */}
+      <div className="aum-top-bar">
+        <div className="aum-glow-text">
+          <span>॥ ओ३म् ॥</span>
+          <span className="aum-sub-pill">AUM • सत्यमेव जयते</span>
+        </div>
+      </div>
+
+      {/* Main Sticky Navbar with वैदिक FILES. Logo */}
       <header
         style={{
           position: "sticky",
@@ -281,7 +255,8 @@ export default function KartavyaLibraryApp() {
           zIndex: 30,
           backgroundColor: "var(--bg-surface)",
           borderBottom: "1px solid var(--border-color)",
-          padding: "13px 0",
+          padding: "12px 0",
+          backdropFilter: "blur(10px)",
         }}
       >
         <div
@@ -301,28 +276,29 @@ export default function KartavyaLibraryApp() {
             onKeyDown={(e) => e.key === "Enter" && resetAll()}
             style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "14px" }}
           >
-            {/* Prominent Emblem / Logo */}
+            {/* Your वैदिक FILES. Logo */}
             <div
+              aria-hidden="true"
               style={{
-                width: "46px",
-                height: "46px",
+                width: "54px",
+                height: "54px",
                 borderRadius: "12px",
                 background: "linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%)",
                 color: darkMode ? "#09090b" : "#ffffff",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontWeight: 800,
-                fontSize: "22px",
                 fontFamily: "Georgia, serif",
-                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.12)",
+                fontSize: "26px",
+                fontWeight: 800,
+                border: "1.5px solid var(--accent)",
+                boxShadow: "0 4px 14px rgba(180, 83, 9, 0.25)",
                 flexShrink: 0,
               }}
             >
               ॐ
             </div>
 
-            {/* Brand Title + Separate Research Credit */}
             <div>
               <div
                 style={{
@@ -391,7 +367,7 @@ export default function KartavyaLibraryApp() {
 
       {/* Hero + Domain Taxonomy Section */}
       <section
-        className="ch-grid-bg"
+        className="ch-grid-bg animate-fade-up"
         style={{
           borderBottom: "1px solid var(--border-color)",
           padding: "32px 0",
@@ -472,7 +448,7 @@ export default function KartavyaLibraryApp() {
               </div>
             </div>
 
-            {domains.map((dom) => {
+            {domains.map((dom, idx) => {
               const active = selectedDomain === dom.name;
               return (
                 <div
@@ -493,10 +469,11 @@ export default function KartavyaLibraryApp() {
                       setSelectedSchool("ALL");
                     }
                   }}
-                  className="ch-card ch-interactive"
+                  className="ch-card ch-interactive animate-fade-up"
                   style={{
                     padding: "14px 16px",
                     cursor: "pointer",
+                    animationDelay: `${Math.min(idx * 45, 300)}ms`,
                     borderColor: active ? "var(--accent)" : undefined,
                     backgroundColor: active ? "var(--accent-soft)" : undefined,
                   }}
@@ -606,7 +583,7 @@ export default function KartavyaLibraryApp() {
           }}
         >
           {/* Left Sidebar */}
-          <aside className="ch-card" style={{ padding: "18px", maxWidth: "340px" }}>
+          <aside className="ch-card animate-fade-up" style={{ padding: "18px", maxWidth: "340px" }}>
             <div style={{ marginBottom: "18px" }}>
               <div
                 style={{
@@ -853,7 +830,7 @@ export default function KartavyaLibraryApp() {
             </div>
 
             {filtered.length === 0 ? (
-              <div className="ch-card" style={{ padding: "40px 20px", textAlign: "center" }}>
+              <div className="ch-card animate-fade-up" style={{ padding: "40px 20px", textAlign: "center" }}>
                 <h3 style={{ fontFamily: "Georgia, serif", marginTop: 0 }}>
                   No matching references found
                 </h3>
@@ -866,13 +843,20 @@ export default function KartavyaLibraryApp() {
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                {filtered.slice(0, visibleCount).map((rec) => {
+                {filtered.slice(0, visibleCount).map((rec, index) => {
                   const isExp = !!expanded[rec.id];
                   const notesStr = rec.notes.join("\n");
                   const isLong = notesStr.length > 260;
 
                   return (
-                    <article key={rec.id} className="ch-card" style={{ padding: "20px" }}>
+                    <article
+                      key={rec.id}
+                      className="ch-card animate-fade-up"
+                      style={{
+                        padding: "20px",
+                        animationDelay: `${Math.min((index % 10) * 35, 320)}ms`,
+                      }}
+                    >
                       <div
                         style={{
                           display: "flex",
@@ -1024,7 +1008,8 @@ export default function KartavyaLibraryApp() {
             position: "fixed",
             inset: 0,
             zIndex: 50,
-            backgroundColor: "rgba(0,0,0,0.65)",
+            backgroundColor: "rgba(0,0,0,0.72)",
+            backdropFilter: "blur(4px)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1033,7 +1018,7 @@ export default function KartavyaLibraryApp() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="ch-card"
+            className="ch-card animate-modal-in"
             style={{
               maxWidth: "720px",
               width: "100%",
